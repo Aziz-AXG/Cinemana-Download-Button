@@ -244,6 +244,76 @@ cinemana-video-stat.cinemana-dl-stat-target {
   font-weight: 600;
 }
 
+#cinemana-dl-notice {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  max-width: 380px;
+  padding: 14px 16px;
+  background-color: #111c26;
+  border: 1px solid #e53e3e;
+  border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  z-index: 2147483647;
+  animation: fadeIn 0.2s ease-out;
+}
+
+#cinemana-dl-notice[dir="rtl"] {
+  right: auto;
+  left: 24px;
+}
+
+.cinemana-dl-notice-title {
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 6px;
+}
+
+.cinemana-dl-notice-body {
+  overflow-wrap: anywhere;
+}
+
+.cinemana-dl-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.cinemana-dl-notice-actions button {
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.cinemana-dl-notice-primary {
+  background-color: #e53e3e;
+  border: 1px solid #e53e3e;
+  color: #ffffff;
+}
+
+.cinemana-dl-notice-primary:hover {
+  background-color: #c53030;
+}
+
+.cinemana-dl-notice-secondary {
+  background-color: transparent;
+  border: 1px solid #1f3141;
+  color: #c8d0d7;
+}
+
+.cinemana-dl-notice-secondary:hover {
+  background-color: #172433;
+  color: #ffffff;
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;

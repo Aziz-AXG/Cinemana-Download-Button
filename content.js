@@ -641,7 +641,12 @@ function getUiText(key) {
       noVideo: 'Please play the video first so we can capture the streaming URL!',
       noSubtitle: 'Please play the video first so we can capture the subtitle URL!',
       defaultBadge: 'Default',
-      activeBadge: 'Running'
+      activeBadge: 'Running',
+      conflictTitle: 'Your download was saved under a different name',
+      conflictBody: 'The file was saved as "{actual}" instead of "{expected}". If you didn\'t rename it yourself, another extension (usually a download manager such as Free Download Manager or IDM) changed it. To stop this, turn that extension off on Chrome\'s Extensions page.',
+      openExtensions: 'Open Extensions page',
+      showFile: 'Show file',
+      dismiss: 'Close'
     },
     ar: {
       download: '\u062a\u062d\u0645\u064a\u0644',
@@ -653,7 +658,12 @@ function getUiText(key) {
       noVideo: '\u0634\u063a\u0644 \u0627\u0644\u0641\u064a\u062f\u064a\u0648 \u0623\u0648\u0644\u0627 \u062d\u062a\u0649 \u0646\u0644\u062a\u0642\u0637 \u0631\u0627\u0628\u0637 \u0627\u0644\u062a\u062d\u0645\u064a\u0644!',
       noSubtitle: '\u0634\u063a\u0644 \u0627\u0644\u0641\u064a\u062f\u064a\u0648 \u0623\u0648\u0644\u0627 \u062d\u062a\u0649 \u0646\u0644\u062a\u0642\u0637 \u0631\u0627\u0628\u0637 \u0627\u0644\u062a\u0631\u062c\u0645\u0629!',
       defaultBadge: '\u0627\u0641\u062a\u0631\u0627\u0636\u064a',
-      activeBadge: '\u0645\u0634\u063a\u0644\u0629'
+      activeBadge: '\u0645\u0634\u063a\u0644\u0629',
+      conflictTitle: '\u062a\u0645 \u062d\u0641\u0638 \u0627\u0644\u0645\u0644\u0641 \u0628\u0627\u0633\u0645 \u0645\u062e\u062a\u0644\u0641',
+      conflictBody: '\u062a\u0645 \u062d\u0641\u0638 \u0627\u0644\u0645\u0644\u0641 \u0628\u0627\u0633\u0645 "{actual}" \u0628\u062f\u0644\u0627\u064b \u0645\u0646 "{expected}". \u0625\u0630\u0627 \u0644\u0645 \u062a\u063a\u064a\u0651\u0631 \u0627\u0644\u0627\u0633\u0645 \u0628\u0646\u0641\u0633\u0643\u060c \u0641\u0647\u0646\u0627\u0643 \u0625\u0636\u0627\u0641\u0629 \u0623\u062e\u0631\u0649 (\u063a\u0627\u0644\u0628\u0627\u064b \u0628\u0631\u0646\u0627\u0645\u062c \u062a\u062d\u0645\u064a\u0644 \u0645\u062b\u0644 Free Download Manager \u0623\u0648 IDM) \u0642\u0627\u0645\u062a \u0628\u062a\u063a\u064a\u064a\u0631\u0647. \u0644\u0625\u064a\u0642\u0627\u0641 \u0630\u0644\u0643\u060c \u0639\u0637\u0651\u0644 \u062a\u0644\u0643 \u0627\u0644\u0625\u0636\u0627\u0641\u0629 \u0645\u0646 \u0635\u0641\u062d\u0629 \u0627\u0644\u0625\u0636\u0627\u0641\u0627\u062a \u0641\u064a Chrome.',
+      openExtensions: '\u0641\u062a\u062d \u0635\u0641\u062d\u0629 \u0627\u0644\u0625\u0636\u0627\u0641\u0627\u062a',
+      showFile: '\u0639\u0631\u0636 \u0627\u0644\u0645\u0644\u0641',
+      dismiss: '\u0625\u063a\u0644\u0627\u0642'
     }
   };
 
@@ -1128,6 +1138,64 @@ async function triggerDownloadSubtitle(subFile) {
     }
   });
 }
+
+// The background script reports when another extension (usually a download
+// manager) overrode our filename. Chrome gives us no way to stop it, so we
+// explain what happened and link to the Extensions page to disable it.
+function showFilenameConflictNotice(message) {
+  const existing = document.getElementById('cinemana-dl-notice');
+  if (existing) existing.remove();
+
+  const notice = document.createElement('div');
+  notice.id = 'cinemana-dl-notice';
+  notice.setAttribute('role', 'alert');
+  notice.dir = getPageLanguage() === 'ar' ? 'rtl' : 'ltr';
+
+  const title = document.createElement('div');
+  title.className = 'cinemana-dl-notice-title';
+  title.textContent = getUiText('conflictTitle');
+
+  const body = document.createElement('div');
+  body.className = 'cinemana-dl-notice-body';
+  body.textContent = getUiText('conflictBody')
+    .replace('{expected}', message.expected || '')
+    .replace('{actual}', message.actual || '');
+
+  const actions = document.createElement('div');
+  actions.className = 'cinemana-dl-notice-actions';
+
+  const addAction = (label, className, onClick) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = className;
+    button.textContent = label;
+    button.addEventListener('click', onClick);
+    actions.appendChild(button);
+  };
+
+  addAction(getUiText('openExtensions'), 'cinemana-dl-notice-primary', () => {
+    sendDownloadMessage({ action: 'openExtensionsPage' });
+  });
+  addAction(getUiText('showFile'), 'cinemana-dl-notice-secondary', () => {
+    sendDownloadMessage({ action: 'showDownload', downloadId: message.downloadId });
+  });
+  addAction(getUiText('dismiss'), 'cinemana-dl-notice-secondary', () => notice.remove());
+
+  notice.append(title, body, actions);
+  (document.body || document.documentElement).appendChild(notice);
+}
+
+(function listenForBackgroundMessages() {
+  const runtime = getExtensionRuntime();
+  if (!runtime) return;
+
+  runtime.onMessage.addListener(message => {
+    if (message && message.action === 'filenameConflict') {
+      showFilenameConflictNotice(message);
+    }
+    return false;
+  });
+})();
 
 // Watch for DOM changes to inject button
 const observer = new MutationObserver((mutations) => {

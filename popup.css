@@ -1,0 +1,114 @@
+:root {
+  --bg: #0b141c;
+  --surface: #111c26;
+  --border: #1f3141;
+  --text: #e2e8f0;
+  --muted: #a0aec0;
+  --accent: #e53e3e;
+  --accent-hover: #ff5a5a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  width: 320px;
+  margin: 0;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo {
+  border-radius: 10px;
+  flex: 0 0 auto;
+}
+
+h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.version {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.description {
+  margin: 12px 0;
+  color: var(--muted);
+}
+
+.section {
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+h2 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.steps {
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.steps li + li {
+  margin-top: 2px;
+}
+
+.tip p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 6px;
+}
+
+a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+a:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+.site {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.site:hover {
+  color: var(--accent-hover);
+}
+
+.privacy {
+  font-size: 12px;
+}

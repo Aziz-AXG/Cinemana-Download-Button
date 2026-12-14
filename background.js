@@ -17,9 +17,88 @@ chrome.downloads.onDeterminingFilename.addListener((downloadItem, suggest) => {
   }
 });
 
+// Another extension (typically a download manager) can override our
+// suggested filename: Chrome lets the most recently installed extension's
+// onDeterminingFilename suggestion win, and there's no API to stop it. We
+// watch each download's final name and, if it was overridden, tell the page
+// so it can explain what happened. Watches live in memory and in session
+// storage, since the worker may be stopped while the Save As dialog is open.
+const NAME_WATCH_PREFIX = 'nameWatch:';
+const nameWatches = new Map();
+
+chrome.downloads.onChanged.addListener(delta => {
+  if (nameWatches.has(delta.id)) {
+    console.log('[Cinemana DL Extension] Download changed:', JSON.stringify(delta));
+  }
+
+  if (delta.filename && delta.filename.current) {
+    checkDownloadName(delta.id, delta.filename.current).catch(error => {
+      console.error('[Cinemana DL Extension] Filename check failed:', error);
+    });
+  } else if (delta.state && delta.state.current === 'interrupted') {
+    forgetNameWatch(delta.id);
+  }
+});
+
+function watchDownloadName(downloadId, watch) {
+  nameWatches.set(downloadId, watch);
+  chrome.storage.session.set({ [`${NAME_WATCH_PREFIX}${downloadId}`]: watch }).catch(() => {});
+}
+
+function forgetNameWatch(downloadId) {
+  nameWatches.delete(downloadId);
+  chrome.storage.session.remove(`${NAME_WATCH_PREFIX}${downloadId}`).catch(() => {});
+}
+
+async function checkDownloadName(downloadId, fullPath) {
+  const key = `${NAME_WATCH_PREFIX}${downloadId}`;
+  const watch = nameWatches.get(downloadId) || (await chrome.storage.session.get(key))[key];
+  if (!watch) return;
+  forgetNameWatch(downloadId);
+
+  const actual = String(fullPath).split(/[\\/]/).pop();
+  console.log('[Cinemana DL Extension] Saved as:', actual, '(expected:', watch.filename + ')');
+  if (!isNameOverridden(watch.filename, actual)) return;
+
+  console.warn('[Cinemana DL Extension] Download was saved under a different name:', watch.filename, '->', actual);
+  if (typeof watch.tabId !== 'number') return;
+
+  chrome.tabs.sendMessage(watch.tabId, {
+    action: 'filenameConflict',
+    downloadId,
+    expected: watch.filename,
+    actual
+  }, { frameId: watch.frameId || 0 }).catch(() => {});
+}
+
+// When another extension wins with an empty name, Chrome falls back to the
+// server's Content-Disposition name, the URL basename or "download", which
+// we can't reliably predict - so any difference counts, except Chrome's own
+// " (1)" suffix for an existing file. The notice wording covers the case
+// where the user renamed the file in the Save As dialog themselves.
+function isNameOverridden(expected, actual) {
+  const normalize = name => String(name || '')
+    .replace(/ \(\d+\)(?=\.[^.]*$|$)/, '')
+    .trim()
+    .toLowerCase();
+  return normalize(actual) !== normalize(expected);
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'download') {
-    startChromeDownload(message.url, message.filename);
+    startChromeDownload(message.url, message.filename, undefined, sender);
+    sendResponse({ ok: true });
+    return false;
+  }
+
+  if (message.action === 'openExtensionsPage') {
+    chrome.tabs.create({ url: 'chrome://extensions/' });
+    sendResponse({ ok: true });
+    return false;
+  }
+
+  if (message.action === 'showDownload') {
+    chrome.downloads.show(message.downloadId);
     sendResponse({ ok: true });
     return false;
   }
@@ -40,7 +119,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return false;
 });
 
-function startChromeDownload(url, filename, fallbackBase = 'Cinemana_Subtitle') {
+function startChromeDownload(url, filename, fallbackBase = 'Cinemana_Subtitle', sender = null) {
   const safeFilename = sanitizeDownloadFilename(filename, fallbackBase);
   console.log('[Cinemana DL Extension] Starting download:', safeFilename);
 
@@ -58,6 +137,12 @@ function startChromeDownload(url, filename, fallbackBase = 'Cinemana_Subtitle') 
       pendingFilenames.delete(url);
     } else {
       console.log('Download started with ID:', downloadId);
+      watchDownloadName(downloadId, {
+        url: url.startsWith('data:') ? 'data:' : url,
+        filename: safeFilename,
+        tabId: sender && sender.tab ? sender.tab.id : null,
+        frameId: sender ? sender.frameId : 0
+      });
     }
   });
 }
@@ -74,7 +159,7 @@ async function handleSubtitleDownload(message, sender) {
 
   const filename = ensureFileExtension(message.filename || `${fallbackBase}.vtt`, 'vtt');
 
-  startChromeDownload(dataUrl, filename, fallbackBase);
+  startChromeDownload(dataUrl, filename, fallbackBase, sender);
 }
 
 function sanitizeDownloadFilename(filename, fallbackBase = 'Cinemana_Subtitle') {

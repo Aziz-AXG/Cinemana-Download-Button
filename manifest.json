@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Cinemana Download Button",
-  "version": "1.4",
+  "version": "1.5",
   "description": "Download videos and subtitles directly from Cinemana Shabakaty",
   "icons": {
     "16": "logo.png",
@@ -9,13 +9,15 @@
     "128": "logo.png"
   },
   "action": {
+    "default_title": "Cinemana Download Button",
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "logo.png",
       "48": "logo.png",
       "128": "logo.png"
     }
   },
-  "permissions": ["downloads"],
+  "permissions": ["downloads", "storage"],
   "background": {
     "service_worker": "background.js"
   },
